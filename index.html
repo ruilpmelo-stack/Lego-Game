@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BrickCraft 3D — Bancada Virtual</title>
+  <style>
+    :root {
+      --bg-workbench: #f4efe6;
+      --panel-bg: rgba(255, 255, 255, 0.92);
+      --panel-border: #e2dcd0;
+      --text-main: #2d2926;
+      --text-muted: #6b655e;
+      --accent: #d94e1f;
+      --accent-hover: #b83f16;
+      --active-bg: #2d2926;
+      --active-text: #ffffff;
+      --shadow: 0 6px 20px rgba(45, 41, 38, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-workbench);
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Top Header */
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .brand-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      background: var(--panel-bg);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      transition: all 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn.active {
+      background: var(--active-bg);
+      border-color: var(--active-bg);
+      color: var(--active-text);
+    }
+
+    /* Mode Controls */
+    .mode-bar {
+      position: fixed;
+      top: 70px;
+      left: 10px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mode-group {
+      background: var(--panel-bg);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      box-shadow: var(--shadow);
+    }
+
+    .mode-group .btn {
+      border: none;
+      box-shadow: none;
+      background: transparent;
+      justify-content: flex-start;
+      padding: 7px 10px;
+    }
+
+    .mode-group .btn.active {
+      background: var(--active-bg);
+      color: #fff;
+    }
+
+    /* Floating PDF Viewer */
+    .pdf-panel {
+      position: fixed;
+      top: 70px;
+      right: 10px;
+      width: 280px;
+      max-width: calc(100vw - 20px);
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      z-index: 15;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .pdf-panel.open {
+      display: flex;
+    }
+
+    .pdf-header {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--panel-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .pdf-canvas-wrap {
+      background: #eae6df;
+      max-height: 280px;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      padding: 8px;
+    }
+
+    #pdf-canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+      background: #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+
+    .pdf-footer {
+      padding: 6px 10px;
+      border-top: 1px solid var(--panel-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    /* Bottom Tray */
+    .bottom-tray {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 12;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--panel-border);
+      box-shadow: 0 -6px 24px rgba(45, 41, 38, 0.1);
+      display: flex;
+      flex-direction: column;
+      padding: 8px 10px 10px;
+      gap: 6px;
+    }
+
+    .tray-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 120px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      font-size: 12px;
+      background: #fff;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    .filter-chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      border: 1px solid var(--panel-border);
+      background: #fff;
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .chip.active {
+      background: var(--active-bg);
+      border-color: var(--active-bg);
+      color: #fff;
+    }
+
+    .parts-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 2px 6px;
+      scrollbar-width: thin;
+    }
+
+    .part-card {
+      flex: 0 0 84px;
+      background: #fff;
+      border: 2px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+      position: relative;
+    }
+
+    .part-card:active {
+      transform: scale(0.95);
+    }
+
+    .part-card.selected {
+      border-color: var(--accent);
+      background: #fff7f3;
+      box-shadow: 0 3px 10px rgba(217, 78, 31, 0.2);
+    }
+
+    .part-card.empty {
+      opacity: 0.45;
+    }
+
+    .part-swatch {
+      width: 30px;
+      height: 20px;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      color: rgba(255,255,255,0.9);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+      font-weight: 700;
+    }
+
+    .part-id {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--text-main);
+      letter-spacing: -0.2px;
+    }
+
+    .part-meta {
+      font-size: 9px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .part-qty {
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      background: #f0ece4;
+      color: var(--text-main);
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 6px;
+    }
+
+    .part-card.selected .part-qty {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .tray-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      padding: 18px;
+      width: 100%;
+      max-width: 340px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-row label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .form-row input, .form-row select {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      font-size: 13px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    #pdf-file-input { display: none; }
+
+    @media (max-width: 600px) {
+      .mode-bar { top: auto; bottom: 175px; left: 8px; }
+      .mode-group { flex-direction: row; }
+      .mode-group .btn { padding: 6px 8px; font-size: 11px; }
+      .pdf-panel { top: 64px; width: 230px; }
+    }
+  </style>
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="brand-card">
+      <div class="brand-title">BrickCraft 3D</div>
+      <div class="brand-sub" id="header-subtitle">Bonsai 6353616 • p.82 • 92 tipos</div>
+    </div>
+    <div class="top-actions">
+      <input type="file" id="pdf-file-input" accept="application/pdf" />
+      <button class="btn" id="btn-import-pdf">📄 Importar PDF</button>
+      <button class="btn" id="btn-toggle-pdf" style="display:none;">📖 Manual</button>
+      <button class="btn" id="btn-bonsai-kit">🌸 Bonsai p.82</button>
+      <button class="btn" id="btn-custom-part">+ Peça</button>
+      <button class="btn" id="btn-sound" title="Som">🔊</button>
+    </div>
+  </div>
+
+  <!-- Mode Bar -->
+  <div class="mode-bar">
+    <div class="mode-group">
+      <button class="btn active" id="mode-build">🧱 Montar</button>
+      <button class="btn" id="mode-camera">🔄 Câmera</button>
+      <button class="btn" id="mode-remove">🗑️ Remover</button>
+    </div>
+    <div class="mode-group">
+      <button class="btn" id="btn-rotate">↻ Girar 90°</button>
+      <button class="btn" id="btn-undo">↩ Desfazer</button>
+      <button class="btn" id="btn-clear">🧹 Limpar</button>
+    </div>
+  </div>
+
+  <!-- Floating PDF Panel -->
+  <div class="pdf-panel" id="pdf-panel">
+    <div class="pdf-header">
+      <span id="pdf-title">Manual PDF</span>
+      <button class="btn" id="btn-close-pdf" style="padding:2px 6px;">✕</button>
+    </div>
+    <div class="pdf-canvas-wrap">
+      <canvas id="pdf-canvas"></canvas>
+    </div>
+    <div class="pdf-footer">
+      <button class="btn" id="pdf-prev" style="padding:3px 8px;">◀</button>
+      <span id="pdf-page-info">1 / 1</span>
+      <button class="btn" id="pdf-next" style="padding:3px 8px;">▶</button>
+    </div>
+  </div>
+
+  <!-- Bottom Piece Tray -->
+  <div class="bottom-tray">
+    <div class="tray-controls">
+      <input type="text" class="search-input" id="search-input" placeholder="Buscar código (ex: 4251796, 6166127, 6327825)..." />
+      <div class="filter-chips" id="filter-chips">
+        <button class="chip active" data-type="all">Todas</button>
+        <button class="chip" data-type="brick">Brick</button>
+        <button class="chip" data-type="plate">Plate</button>
+        <button class="chip" data-type="tile">Tile</button>
+        <button class="chip" data-type="slope">Slope</button>
+        <button class="chip" data-type="round">Round</button>
+      </div>
+    </div>
+    <div class="parts-strip" id="parts-strip"></div>
+    <div class="tray-summary">
+      <span id="summary-selected">Selecionada: —</span>
+      <span id="summary-stats">92 tipos • 0 peças na base</span>
+    </div>
+  </div>
+
+  <!-- Custom Part Modal -->
+  <div class="modal-backdrop" id="custom-modal">
+    <div class="modal">
+      <h3>Adicionar Peça Personalizada</h3>
+      <div class="form-row">
+        <label>Código / Nome</label>
+        <input type="text" id="cp-id" value="3001" />
+      </div>
+      <div class="form-row">
+        <label>Formato</label>
+        <select id="cp-type">
+          <option value="brick">Brick</option>
+          <option value="plate">Plate</option>
+          <option value="tile">Tile</option>
+          <option value="slope">Slope</option>
+          <option value="round">Round</option>
+        </select>
+      </div>
+      <div class="form-row" style="flex-direction:row; gap:8px;">
+        <div style="flex:1; display:flex; flex-direction:column; gap:4px;">
+          <label>Largura (studs)</label>
+          <input type="number" id="cp-w" min="1" max="8" value="2" />
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:4px;">
+          <label>Comprimento</label>
+          <input type="number" id="cp-d" min="1" max="12" value="4" />
+        </div>
+      </div>
+      <div class="form-row" style="flex-direction:row; gap:8px;">
+        <div style="flex:1; display:flex; flex-direction:column; gap:4px;">
+          <label>Cor</label>
+          <input type="color" id="cp-color" value="#d94e1f" style="height:36px; padding:2px;" />
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:4px;">
+          <label>Quantidade</label>
+          <input type="number" id="cp-qty" min="1" max="200" value="10" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="cp-cancel">Cancelar</button>
+        <button class="btn primary" id="cp-add">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear Confirm Modal -->
+  <div class="modal-backdrop" id="clear-modal">
+    <div class="modal">
+      <h3>Limpar bancada?</h3>
+      <p style="margin:0; font-size:13px; color:var(--text-muted);">Todas as peças colocadas serão removidas e devolvidas à bandeja.</p>
+      <div class="modal-actions">
+        <button class="btn" id="clear-cancel">Cancelar</button>
+        <button class="btn primary" id="clear-confirm">Limpar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Complete 92 official LEGO element IDs from 6353616.pdf page 82 (LEGO Bonsai Tree)
+    const BONSAI_P82_PARTS = [
+      { id: "614101", qty: 8, type: "round", w: 1, d: 1, color: "#f4f4f4" },
+      { id: "302301", qty: 1, type: "plate", w: 1, d: 2, color: "#f4f4f4" },
+      { id: "4515368", qty: 4, type: "tile", w: 1, d: 2, color: "#f4f4f4" },
+      { id: "6135287", qty: 10, type: "plate", w: 1, d: 1, color: "#f4f4f4" },
+      { id: "6328480", qty: 2, type: "brick", w: 1, d: 1, color: "#d49b6a" },
+      { id: "6075207", qty: 2, type: "plate", w: 1, d: 2, color: "#9da3a8" },
+      { id: "4211389", qty: 1, type: "plate", w: 1, d: 2, color: "#9da3a8" },
+      { id: "6210271", qty: 2, type: "round", w: 1, d: 1, color: "#8c9298" },
+      { id: "4205469", qty: 20, type: "plate", w: 1, d: 2, color: "#222222" },
+      { id: "302126", qty: 1, type: "plate", w: 2, d: 3, color: "#222222" },
+      { id: "6253140", qty: 10, type: "plate", w: 1, d: 2, color: "#222222" },
+      { id: "6092590", qty: 28, type: "tile", w: 1, d: 2, color: "#582a12" },
+      { id: "6327818", qty: 10, type: "plate", w: 2, d: 2, color: "#3b2214" },
+      { id: "4221590", qty: 1, type: "brick", w: 2, d: 2, color: "#686e74" },
+      { id: "6168612", qty: 4, type: "plate", w: 1, d: 2, color: "#222222" },
+      { id: "4560182", qty: 12, type: "brick", w: 1, d: 1, color: "#9da3a8" },
+      { id: "6268821", qty: 40, type: "plate", w: 2, d: 2, color: "#d86eb2" },
+      { id: "6229130", qty: 33, type: "plate", w: 2, d: 3, color: "#4b9f4a" },
+      { id: "4211252", qty: 12, type: "tile", w: 2, d: 4, color: "#222222" },
+      { id: "6100769", qty: 4, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "4611927", qty: 1, type: "round", w: 4, d: 4, color: "#967956" },
+      { id: "244526", qty: 4, type: "plate", w: 2, d: 12, color: "#222222" },
+      { id: "4142865", qty: 4, type: "brick", w: 1, d: 1, color: "#c91a09" },
+      { id: "6196548", qty: 2, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6254100", qty: 1, type: "plate", w: 1, d: 4, color: "#582a12" },
+      { id: "4508215", qty: 4, type: "brick", w: 1, d: 2, color: "#008f9b" },
+      { id: "6000650", qty: 1, type: "plate", w: 2, d: 2, color: "#582a12" },
+      { id: "6138624", qty: 24, type: "slope", w: 1, d: 2, color: "#222222" },
+      { id: "4211149", qty: 2, type: "plate", w: 1, d: 3, color: "#582a12" },
+      { id: "6186577", qty: 3, type: "plate", w: 1, d: 2, color: "#3b2214" },
+      { id: "6206151", qty: 2, type: "plate", w: 2, d: 2, color: "#3b2214" },
+      { id: "6327825", qty: 100, type: "round", w: 1, d: 1, color: "#fc97ac" },
+      { id: "4654577", qty: 40, type: "round", w: 1, d: 1, color: "#c870a0" },
+      { id: "4623298", qty: 15, type: "plate", w: 1, d: 4, color: "#582a12" },
+      { id: "4211204", qty: 30, type: "brick", w: 1, d: 2, color: "#582a12" },
+      { id: "4211429", qty: 4, type: "plate", w: 1, d: 3, color: "#686e74" },
+      { id: "6228841", qty: 2, type: "plate", w: 2, d: 4, color: "#3b2214" },
+      { id: "4211636", qty: 10, type: "brick", w: 1, d: 4, color: "#9da3a8" },
+      { id: "6308903", qty: 2, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6058221", qty: 7, type: "brick", w: 1, d: 1, color: "#582a12" },
+      { id: "6266964", qty: 10, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6261359", qty: 9, type: "plate", w: 1, d: 2, color: "#2d9f48" },
+      { id: "4211150", qty: 16, type: "plate", w: 1, d: 1, color: "#582a12" },
+      { id: "6327811", qty: 4, type: "slope", w: 1, d: 3, color: "#582a12" },
+      { id: "4224732", qty: 4, type: "plate", w: 1, d: 2, color: "#3b2214" },
+      { id: "6295149", qty: 4, type: "slope", w: 1, d: 2, color: "#582a12" },
+      { id: "6261744", qty: 7, type: "plate", w: 1, d: 2, color: "#2d9f48" },
+      { id: "6313124", qty: 7, type: "plate", w: 1, d: 3, color: "#3b2214" },
+      { id: "6249418", qty: 1, type: "plate", w: 1, d: 6, color: "#3b2214" },
+      { id: "4216615", qty: 2, type: "brick", w: 1, d: 2, color: "#582a12" },
+      { id: "4251796", qty: 1, type: "plate", w: 2, d: 2, color: "#582a12" },
+      { id: "6234347", qty: 1, type: "plate", w: 1, d: 2, color: "#3b2214" },
+      { id: "6117976", qty: 7, type: "plate", w: 1, d: 2, color: "#3b2214" },
+      { id: "6053077", qty: 1, type: "slope", w: 1, d: 2, color: "#3b2214" },
+      { id: "6166127", qty: 1, type: "brick", w: 1, d: 2, color: "#3b2214" },
+      { id: "6302690", qty: 1, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6272144", qty: 3, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6315196", qty: 50, type: "round", w: 1, d: 1, color: "#967956" },
+      { id: "6046943", qty: 8, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "4211181", qty: 4, type: "brick", w: 1, d: 1, color: "#686e74" },
+      { id: "4263776", qty: 6, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "4519742", qty: 4, type: "plate", w: 2, d: 2, color: "#222222" },
+      { id: "6062574", qty: 1, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6290983", qty: 2, type: "plate", w: 1, d: 2, color: "#3b2214" },
+      { id: "6092659", qty: 6, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6269077", qty: 1, type: "plate", w: 1, d: 2, color: "#3b2214" },
+      { id: "4223683", qty: 4, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6153594", qty: 4, type: "plate", w: 1, d: 8, color: "#222222" },
+      { id: "6328479", qty: 4, type: "brick", w: 1, d: 2, color: "#582a12" },
+      { id: "6276868", qty: 50, type: "round", w: 1, d: 1, color: "#789030" },
+      { id: "6322841", qty: 9, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6146858", qty: 6, type: "plate", w: 1, d: 2, color: "#3b2214" },
+      { id: "4283660", qty: 4, type: "round", w: 2, d: 2, color: "#222222" },
+      { id: "4205470", qty: 1, type: "plate", w: 1, d: 2, color: "#222222" },
+      { id: "4211257", qty: 2, type: "plate", w: 1, d: 2, color: "#222222" },
+      { id: "6327804", qty: 5, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "4211221", qty: 4, type: "plate", w: 1, d: 2, color: "#222222" },
+      { id: "6146301", qty: 1, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6097417", qty: 2, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "4211214", qty: 6, type: "plate", w: 1, d: 2, color: "#222222" },
+      { id: "6138633", qty: 6, type: "plate", w: 1, d: 10, color: "#582a12" },
+      { id: "4257526", qty: 4, type: "plate", w: 1, d: 2, color: "#222222" },
+      { id: "6015356", qty: 6, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6327837", qty: 2, type: "slope", w: 1, d: 3, color: "#3b2214" },
+      { id: "6171006", qty: 2, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6032854", qty: 1, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6141589", qty: 6, type: "round", w: 1, d: 1, color: "#f4f4f4" },
+      { id: "6284589", qty: 50, type: "round", w: 1, d: 1, color: "#9c6f44" },
+      { id: "4518687", qty: 2, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6295466", qty: 4, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "4519946", qty: 14, type: "plate", w: 1, d: 2, color: "#582a12" },
+      { id: "6284595", qty: 50, type: "round", w: 1, d: 1, color: "#e6b89c" }
+    ];
+
+    // State
+    let catalog = [];
+    let selectedPartId = null;
+    let rotationY = 0; // 0, 90, 180, 270 deg
+    let mode = "build"; // build | camera | remove
+    let soundEnabled = true;
+    let activeFilter = "all";
+    let searchTerm = "";
+    const placedBricks = []; // { mesh, partId, x, y, z, rot }
+
+    // Audio
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playClick(freq = 520, dur = 0.045) {
+      if (!soundEnabled) return;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(160, audioCtx.currentTime + dur);
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    }
+
+    // Three.js Setup
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf4efe6);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(14, 15, 16);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.target.set(0, 0.5, 0);
+    controls.enabled = false; // starts in build mode
+
+    // Lighting (Bright Workbench)
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe8dfd1, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffcf5, 0.9);
+    dirLight.position.set(12, 22, 10);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 60;
+    const s = 14;
+    dirLight.shadow.camera.left = -s;
+    dirLight.shadow.camera.right = s;
+    dirLight.shadow.camera.top = s;
+    dirLight.shadow.camera.bottom = -s;
+    scene.add(dirLight);
+
+    // Workbench Table
+    const tableGeo = new THREE.PlaneGeometry(120, 120);
+    const tableMat = new THREE.MeshStandardMaterial({ color: 0xeae3d5, roughness: 0.9 });
+    const table = new THREE.Mesh(tableGeo, tableMat);
+    table.rotation.x = -Math.PI / 2;
+    table.position.y = -0.25;
+    table.receiveShadow = true;
+    scene.add(table);
+
+    // 16x16 Baseplate
+    const BASE_SIZE = 16;
+    const STUD_SIZE = 1;
+    const BRICK_H = 1.2;
+    const PLATE_H = 0.4;
+
+    const baseGroup = new THREE.Group();
+    const basePlateGeo = new THREE.BoxGeometry(BASE_SIZE, 0.25, BASE_SIZE);
+    const basePlateMat = new THREE.MeshStandardMaterial({ color: 0xd0d4d9, roughness: 0.55 });
+    const baseMesh = new THREE.Mesh(basePlateGeo, basePlateMat);
+    baseMesh.position.y = -0.125;
+    baseMesh.receiveShadow = true;
+    baseMesh.castShadow = true;
+    baseGroup.add(baseMesh);
+
+    const studGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.16, 12);
+    for (let x = 0; x < BASE_SIZE; x++) {
+      for (let z = 0; z < BASE_SIZE; z++) {
+        const stud = new THREE.Mesh(studGeo, basePlateMat);
+        stud.position.set(x - BASE_SIZE / 2 + 0.5, 0.08, z - BASE_SIZE / 2 + 0.5);
+        stud.receiveShadow = true;
+        baseGroup.add(stud);
+      }
+    }
+    scene.add(baseGroup);
+
+    function createBrickMesh(part, isGhost = false) {
+      const group = new THREE.Group();
+      const h = (part.type === "brick" || part.type === "slope") ? BRICK_H : PLATE_H;
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(part.color),
+        roughness: 0.35,
+        metalness: 0.05,
+        transparent: isGhost,
+        opacity: isGhost ? 0.55 : 1.0
+      });
+
+      if (part.type === "round") {
+        const rad = Math.max(part.w, part.d) * 0.46;
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, h, 20), mat);
+        body.position.y = h / 2;
+        body.castShadow = !isGhost;
+        body.receiveShadow = !isGhost;
+        group.add(body);
+        const topStud = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.62, rad * 0.62, 0.16, 16), mat);
+        topStud.position.y = h + 0.08;
+        group.add(topStud);
+      } else if (part.type === "slope") {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(part.w - 0.04, h * 0.55, part.d - 0.04), mat);
+        body.position.y = h * 0.275;
+        body.castShadow = !isGhost;
+        body.receiveShadow = !isGhost;
+        group.add(body);
+        const wedge = new THREE.Mesh(new THREE.BoxGeometry(part.w - 0.04, h * 0.45, part.d * 0.5), mat);
+        wedge.position.set(0, h * 0.775, -part.d * 0.23);
+        wedge.castShadow = !isGhost;
+        group.add(wedge);
+      } else {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(part.w - 0.04, h, part.d - 0.04), mat);
+        body.position.y = h / 2;
+        body.castShadow = !isGhost;
+        body.receiveShadow = !isGhost;
+        group.add(body);
+
+        if (part.type !== "tile") {
+          for (let ix = 0; ix < part.w; ix++) {
+            for (let iz = 0; iz < part.d; iz++) {
+              const st = new THREE.Mesh(studGeo, mat);
+              st.position.set(ix - part.w / 2 + 0.5, h + 0.08, iz - part.d / 2 + 0.5);
+              group.add(st);
+            }
+          }
+        }
+      }
+
+      group.userData = { partId: part.id, w: part.w, d: part.d, h };
+      return group;
+    }
+
+    // Ghost Preview
+    let ghostMesh = null;
+    function updateGhost() {
+      if (ghostMesh) {
+        scene.remove(ghostMesh);
+        ghostMesh = null;
+      }
+      if (mode !== "build" || !selectedPartId) return;
+      const part = catalog.find(p => p.id === selectedPartId);
+      if (!part) return;
+      ghostMesh = createBrickMesh(part, true);
+      ghostMesh.rotation.y = (rotationY * Math.PI) / 180;
+      ghostMesh.visible = false;
+      scene.add(ghostMesh);
+    }
+
+    // Raycasting
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function getHit(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const targets = [baseMesh, ...placedBricks.map(b => b.mesh)];
+      const hits = raycaster.intersectObjects(targets, true);
+      return hits.length > 0 ? hits[0] : null;
+    }
+
+    function snapPoint(hit) {
+      const part = catalog.find(p => p.id === selectedPartId);
+      if (!part) return null;
+      const isRot = (rotationY === 90 || rotationY === 270);
+      const effW = isRot ? part.d : part.w;
+      const effD = isRot ? part.w : part.d;
+
+      let sx = Math.round(hit.point.x - (effW % 2 === 0 ? 0 : 0.5)) + (effW % 2 === 0 ? 0 : 0.5);
+      let sz = Math.round(hit.point.z - (effD % 2 === 0 ? 0 : 0.5)) + (effD % 2 === 0 ? 0 : 0.5);
+      let sy = Math.max(0, Math.round(hit.point.y / PLATE_H) * PLATE_H);
+
+      sx = Math.max(-BASE_SIZE / 2 + effW / 2, Math.min(BASE_SIZE / 2 - effW / 2, sx));
+      sz = Math.max(-BASE_SIZE / 2 + effD / 2, Math.min(BASE_SIZE / 2 - effD / 2, sz));
+      return { x: sx, y: sy, z: sz };
+    }
+
+    renderer.domElement.addEventListener("pointermove", (e) => {
+      if (mode !== "build" || !ghostMesh) return;
+      const hit = getHit(e.clientX, e.clientY);
+      if (hit) {
+        const pos = snapPoint(hit);
+        if (pos) {
+          ghostMesh.position.set(pos.x, pos.y, pos.z);
+          ghostMesh.visible = true;
+        }
+      } else {
+        ghostMesh.visible = false;
+      }
+    });
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (mode === "camera") return;
+
+      const hit = getHit(e.clientX, e.clientY);
+      if (!hit) return;
+
+      if (mode === "remove") {
+        let obj = hit.object;
+        while (obj && !placedBricks.find(b => b.mesh === obj)) {
+          obj = obj.parent;
+        }
+        if (obj) {
+          const idx = placedBricks.findIndex(b => b.mesh === obj);
+          if (idx !== -1) {
+            const removed = placedBricks.splice(idx, 1)[0];
+            scene.remove(removed.mesh);
+            const part = catalog.find(p => p.id === removed.partId);
+            if (part) part.remaining += 1;
+            playClick(240, 0.05);
+            renderTray();
+          }
+        }
+        return;
+      }
+
+      if (mode === "build" && selectedPartId) {
+        const part = catalog.find(p => p.id === selectedPartId);
+        if (!part || part.remaining <= 0) return;
+        const pos = snapPoint(hit);
+        if (!pos) return;
+        const mesh = createBrickMesh(part, false);
+        mesh.position.set(pos.x, pos.y, pos.z);
+        mesh.rotation.y = (rotationY * Math.PI) / 180;
+        scene.add(mesh);
+        placedBricks.push({ mesh, partId: part.id, x: pos.x, y: pos.y, z: pos.z, rot: rotationY });
+        part.remaining -= 1;
+        playClick(580, 0.045);
+        renderTray();
+      }
+    });
+
+    // Catalog & Tray UI
+    function loadBonsaiKit() {
+      catalog = BONSAI_P82_PARTS.map(p => ({ ...p, remaining: p.qty }));
+      if (catalog.length > 0) selectedPartId = catalog[0].id;
+      document.getElementById("header-subtitle").textContent = `Bonsai 6353616 • p.82 • ${catalog.length} tipos`;
+      updateGhost();
+      renderTray();
+    }
+
+    function renderTray() {
+      const strip = document.getElementById("parts-strip");
+      strip.innerHTML = "";
+      const q = searchTerm.trim().toLowerCase();
+
+      const filtered = catalog.filter(p => {
+        const matchType = activeFilter === "all" || p.type === activeFilter;
+        const matchSearch = !q || p.id.toLowerCase().includes(q) || p.type.toLowerCase().includes(q);
+        return matchType && matchSearch;
+      });
+
+      filtered.forEach(part => {
+        const card = document.createElement("div");
+        card.className = "part-card" + (part.id === selectedPartId ? " selected" : "") + (part.remaining <= 0 ? " empty" : "");
+        card.innerHTML = `
+          <span class="part-qty">${part.remaining}/${part.qty}</span>
+          <div class="part-swatch" style="background:${part.color};">${part.w}×${part.d}</div>
+          <div class="part-id">${part.id}</div>
+          <div class="part-meta">${part.type}</div>
+        `;
+        card.addEventListener("click", () => {
+          selectedPartId = part.id;
+          setMode("build");
+          updateGhost();
+          renderTray();
+        });
+        strip.appendChild(card);
+      });
+
+      const sel = catalog.find(p => p.id === selectedPartId);
+      document.getElementById("summary-selected").textContent = sel ? `Selecionada: ${sel.id} (${sel.type} ${sel.w}×${sel.d})` : "Selecionada: —";
+      document.getElementById("summary-stats").textContent = `${catalog.length} tipos • ${placedBricks.length} peças na base`;
+    }
+
+    // Mode Helpers
+    function setMode(newMode) {
+      mode = newMode;
+      controls.enabled = (mode === "camera");
+      document.getElementById("mode-build").classList.toggle("active", mode === "build");
+      document.getElementById("mode-camera").classList.toggle("active", mode === "camera");
+      document.getElementById("mode-remove").classList.toggle("active", mode === "remove");
+      updateGhost();
+    }
+
+    document.getElementById("mode-build").onclick = () => setMode("build");
+    document.getElementById("mode-camera").onclick = () => setMode("camera");
+    document.getElementById("mode-remove").onclick = () => setMode("remove");
+    document.getElementById("btn-rotate").onclick = () => {
+      rotationY = (rotationY + 90) % 360;
+      playClick(420, 0.03);
+      updateGhost();
+    };
+    document.getElementById("btn-undo").onclick = () => {
+      if (placedBricks.length === 0) return;
+      const last = placedBricks.pop();
+      scene.remove(last.mesh);
+      const part = catalog.find(p => p.id === last.partId);
+      if (part) part.remaining += 1;
+      playClick(300, 0.04);
+      renderTray();
+    };
+    document.getElementById("btn-clear").onclick = () => {
+      document.getElementById("clear-modal").classList.add("open");
+    };
+    document.getElementById("clear-cancel").onclick = () => {
+      document.getElementById("clear-modal").classList.remove("open");
+    };
+    document.getElementById("clear-confirm").onclick = () => {
+      while (placedBricks.length > 0) {
+        const b = placedBricks.pop();
+        scene.remove(b.mesh);
+      }
+      catalog.forEach(p => p.remaining = p.qty);
+      document.getElementById("clear-modal").classList.remove("open");
+      renderTray();
+    };
+
+    document.getElementById("btn-sound").onclick = (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? "🔊" : "🔇";
+    };
+    document.getElementById("btn-bonsai-kit").onclick = () => loadBonsaiKit();
+
+    // Search & Filter
+    document.getElementById("search-input").addEventListener("input", (e) => {
+      searchTerm = e.target.value;
+      renderTray();
+    });
+    document.querySelectorAll("#filter-chips .chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#filter-chips .chip").forEach(c => c.classList.remove("active"));
+        btn.classList.add("active");
+        activeFilter = btn.dataset.type;
+        renderTray();
+      });
+    });
+
+    // Custom Part Modal
+    document.getElementById("btn-custom-part").onclick = () => document.getElementById("custom-modal").classList.add("open");
+    document.getElementById("cp-cancel").onclick = () => document.getElementById("custom-modal").classList.remove("open");
+    document.getElementById("cp-add").onclick = () => {
+      const id = document.getElementById("cp-id").value.trim() || "CUSTOM";
+      const type = document.getElementById("cp-type").value;
+      const w = parseInt(document.getElementById("cp-w").value) || 2;
+      const d = parseInt(document.getElementById("cp-d").value) || 4;
+      const color = document.getElementById("cp-color").value;
+      const qty = parseInt(document.getElementById("cp-qty").value) || 10;
+      catalog.unshift({ id, type, w, d, color, qty, remaining: qty });
+      selectedPartId = id;
+      document.getElementById("custom-modal").classList.remove("open");
+      document.getElementById("header-subtitle").textContent = `Bonsai 6353616 • p.82 • ${catalog.length} tipos`;
+      updateGhost();
+      renderTray();
+    };
+
+    // PDF.js Integration
+    let pdfDoc = null;
+    let pdfPageNum = 1;
+    const pdfPanel = document.getElementById("pdf-panel");
+    const pdfCanvas = document.getElementById("pdf-canvas");
+    const pdfCtx = pdfCanvas.getContext("2d");
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    async function renderPdfPage(num) {
+      if (!pdfDoc) return;
+      const page = await pdfDoc.getPage(num);
+      const viewport = page.getViewport({ scale: 1.2 });
+      pdfCanvas.height = viewport.height;
+      pdfCanvas.width = viewport.width;
+      await page.render({ canvasContext: pdfCtx, viewport }).promise;
+      document.getElementById("pdf-page-info").textContent = `${num} / ${pdfDoc.numPages}`;
+    }
+
+    document.getElementById("btn-import-pdf").onclick = () => document.getElementById("pdf-file-input").click();
+    document.getElementById("btn-toggle-pdf").onclick = () => pdfPanel.classList.toggle("open");
+    document.getElementById("btn-close-pdf").onclick = () => pdfPanel.classList.remove("open");
+    document.getElementById("pdf-prev").onclick = () => {
+      if (pdfDoc && pdfPageNum > 1) { pdfPageNum--; renderPdfPage(pdfPageNum); }
+    };
+    document.getElementById("pdf-next").onclick = () => {
+      if (pdfDoc && pdfPageNum < pdfDoc.numPages) { pdfPageNum++; renderPdfPage(pdfPageNum); }
+    };
+
+    document.getElementById("pdf-file-input").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file || !window.pdfjsLib) return;
+      const buf = await file.arrayBuffer();
+      pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+      pdfPageNum = Math.min(82, pdfDoc.numPages);
+      document.getElementById("pdf-title").textContent = file.name;
+      document.getElementById("btn-toggle-pdf").style.display = "inline-flex";
+      pdfPanel.classList.add("open");
+      renderPdfPage(pdfPageNum);
+    });
+
+    // Resize & Loop
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    loadBonsaiKit();
+    animate();
+  </script>
+</body>
+</html>
